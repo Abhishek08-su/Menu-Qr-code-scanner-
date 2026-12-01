@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alpha — Manager Dashboard</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="login-view" class="container" style="padding-top:64px;max-width:400px;">
+    <div class="card">
+      <h1>Alpha Manager</h1>
+      <p class="muted">Enter the manager password to view live orders.</p>
+      <form id="login-form" style="display:flex;flex-direction:column;gap:12px;margin-top:16px;">
+        <input id="pwd" type="password" placeholder="Manager password" required />
+        <div id="login-err" style="color:#c53030;font-size:0.9rem;"></div>
+        <button type="submit" class="btn btn-primary btn-full">Unlock dashboard</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="dash-view" class="hidden">
+    <header class="header no-print">
+      <div class="header-inner header-wide">
+        <div>
+          <h1>Alpha Kitchen</h1>
+          <div id="sse-status" class="muted">Connecting...</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="beep-btn" class="btn">Test beep</button>
+          <button id="theme-btn" class="btn">◐</button>
+          <button id="logout-btn" class="btn">Lock</button>
+        </div>
+      </div>
+      <div class="header-inner header-wide tabs">
+        <button id="tab-orders" class="btn btn-primary">Live Orders</button>
+        <button id="tab-qr" class="btn">Table QR Codes</button>
+      </div>
+    </header>
+
+    <main id="orders-panel" class="container-wide"></main>
+    <main id="qr-panel" class="container-wide hidden">
+      <div class="card no-print" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+        <label>Tables: <input id="qr-count" type="number" min="1" max="50" value="12" style="width:84px;margin-left:8px;" /></label>
+        <button class="btn btn-primary" onclick="window.print()">Print QR codes</button>
+      </div>
+      <div id="qr-grid" class="qr-grid"></div>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    if (localStorage.getItem("alpha-theme") === "dark") root.classList.add("dark");
+    document.getElementById("theme-btn").onclick = () => {
+      const dark = root.classList.toggle("dark");
+      localStorage.setItem("alpha-theme", dark ? "dark" : "light");
+    };
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [880, 1175].forEach((freq, i) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.22, ctx.currentTime + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.25);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.14); osc.stop(ctx.currentTime + i * 0.14 + 0.26);
+        });
+      } catch {}
+    }
+    document.getElementById("beep-btn").onclick = playBeep;
+
+    let orders = [];
+    let es = null;
+
+    function upsert(order) {
+      const idx = orders.findIndex((o) => o.id === order.id);
+      if (idx >= 0) orders[idx] = order;
+      else orders.unshift(order);
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const el = document.getElementById("orders-panel");
+      if (orders.length === 0) {
+        el.innerHTML = `<div class="card" style="text-align:center;padding:36px;">No orders yet. New orders will appear live with a beep.</div>`;
+        return;
+      }
+      el.innerHTML = `<div class="grid">${orders.map((o) => `
+        <article class="card">
+          <div style="display:flex;justify-content:space-between;align-items:start;">
+            <div><h2>Table ${o.tableNumber}</h2><div class="muted">Order #${o.orderNumber} · ${new Date(o.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div></div>
+            <span class="badge badge-${o.status}">${o.status}</span>
+          </div>
+          <div style="margin:14px 0;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+            ${o.items.map((i) => `<div style="display:flex;justify-content:space-between;margin:4px 0;"><span>${i.quantity} × ${i.name}</span><span class="muted">₹${i.subtotal}</span></div>`).join("")}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:1.2rem;">₹${o.total}</strong>
+            ${o.status === "new" ? `<button class="btn btn-primary" onclick="setStatus('${o.id}','preparing')">Mark Preparing</button>`
+              : o.status === "preparing" ? `<button class="btn btn-served" onclick="setStatus('${o.id}','served')">Mark Served</button>`
+              : `<span class="muted">Completed</span>`}
+          </div>
+        </article>`).join("")}</div>`;
+    }
+
+    async function setStatus(id, status) {
+      const res = await fetch(`/api/orders/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) upsert((await res.json()).order);
+    }
+
+    async function renderQrs() {
+      const count = Math.min(50, Math.max(1, Number(document.getElementById("qr-count").value) || 12));
+      const grid = document.getElementById("qr-grid");
+      grid.innerHTML = "";
+      for (let t = 1; t <= count; t++) {
+        const svg = await fetch(`/api/qr/${t}`).then((r) => r.text());
+        const card = document.createElement("div");
+        card.className = "card qr-card";
+        card.innerHTML = `<h3>Alpha</h3><div style="font-weight:700;margin:4px 0 10px;">Table ${t}</div>${svg}<div class="muted" style="margin-top:8px;">Scan to order</div>`;
+        grid.appendChild(card);
+      }
+    }
+
+    function connectStream() {
+      if (es) es.close();
+      es = new EventSource("/api/orders/stream");
+      es.onopen = () => (document.getElementById("sse-status").textContent = "Live");
+      es.onerror = () => (document.getElementById("sse-status").textContent = "Reconnecting...");
+      es.addEventListener("snapshot", (e) => { orders = JSON.parse(e.data).orders; renderOrders(); });
+      es.addEventListener("order_created", (e) => { upsert(JSON.parse(e.data).order); playBeep(); });
+      es.addEventListener("order_updated", (e) => upsert(JSON.parse(e.data).order));
+    }
+
+    function openDashboard() {
+      document.getElementById("login-view").classList.add("hidden");
+      document.getElementById("dash-view").classList.remove("hidden");
+      connectStream();
+      renderQrs();
+    }
+
+    document.getElementById("tab-orders").onclick = () => {
+      document.getElementById("orders-panel").classList.remove("hidden");
+      document.getElementById("qr-panel").classList.add("hidden");
+      document.getElementById("tab-orders").classList.add("btn-primary");
+      document.getElementById("tab-qr").classList.remove("btn-primary");
+    };
+    document.getElementById("tab-qr").onclick = () => {
+      document.getElementById("orders-panel").classList.add("hidden");
+      document.getElementById("qr-panel").classList.remove("hidden");
+      document.getElementById("tab-qr").classList.add("btn-primary");
+      document.getElementById("tab-orders").classList.remove("btn-primary");
+    };
+    document.getElementById("qr-count").onchange = renderQrs;
+
+    document.getElementById("login-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/manager/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: document.getElementById("pwd").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("login-err").textContent = data.error || "Login failed";
+        return;
+      }
+      openDashboard();
+    };
+
+    document.getElementById("logout-btn").onclick = async () => {
+      await fetch("/api/manager/logout", { method: "POST" });
+      if (es) es.close();
+      location.reload();
+    };
+
+    fetch("/api/manager/session").then((r) => r.json()).then((s) => {
+      if (s.unlocked) openDashboard();
+    });
+  </script>
+</body>
+</html>

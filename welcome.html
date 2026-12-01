@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Welcome to Alpha — Kitchen &amp; Table</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="welcome-root"></div>
+
+  <script src="/welcome.js"></script>
+  <script>
+    const root = document.documentElement;
+    if (localStorage.getItem("alpha-theme") === "dark") root.classList.add("dark");
+    function toggleTheme() {
+      const dark = root.classList.toggle("dark");
+      localStorage.setItem("alpha-theme", dark ? "dark" : "light");
+    }
+
+    const params = new URLSearchParams(location.search);
+    let tableNumber = Number(params.get("table"));
+    if (!Number.isInteger(tableNumber) || tableNumber < 1 || tableNumber > 50) tableNumber = null;
+
+    fetch("/api/menu")
+      .then((r) => r.json())
+      .then((menu) => {
+        document.title = `Welcome to ${menu.restaurantName} — Kitchen & Table`;
+        window.renderWelcomePage(document.getElementById("welcome-root"), menu, {
+          tableNumber,
+          onToggleTheme: toggleTheme,
+        });
+      });
+  </script>
+</body>
+</html>

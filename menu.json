@@ -1,0 +1,127 @@
+{
+  "restaurantName": "Alpha",
+  "currency": "₹",
+  "tableCount": 12,
+  "categories": [
+    {
+      "id": "small-plates",
+      "name": "Small Plates",
+      "items": [
+        {
+          "id": "paneer-tikka",
+          "name": "Smoked Paneer Tikka",
+          "description": "Char-grilled cottage cheese marinated in spiced yogurt and kashmiri chilli.",
+          "price": 240
+        },
+        {
+          "id": "samosa-chaat",
+          "name": "Crispy Samosa Chaat",
+          "description": "Crushed pastry topped with spiced chickpeas, whipped curd, and tamarind chutney.",
+          "price": 160
+        },
+        {
+          "id": "tandoori-mushrooms",
+          "name": "Tandoori Button Mushrooms",
+          "description": "Roasted in a clay oven with garlic, black pepper, and fresh coriander.",
+          "price": 220
+        },
+        {
+          "id": "masala-papad",
+          "name": "Masala Papadum",
+          "description": "Crisp lentil wafers layered with red onion, tomato, lime, and roasted cumin.",
+          "price": 110
+        }
+      ]
+    },
+    {
+      "id": "mains",
+      "name": "Mains",
+      "items": [
+        {
+          "id": "butter-chicken",
+          "name": "Old Delhi Butter Chicken",
+          "description": "Tandoori chicken simmered in a velvety heirloom tomato and fenugreek gravy.",
+          "price": 340
+        },
+        {
+          "id": "dal-makhani",
+          "name": "Slow-Simmered Dal Makhani",
+          "description": "Black lentils cooked overnight with white butter, ginger, and cream.",
+          "price": 260
+        },
+        {
+          "id": "palak-paneer",
+          "name": "Lasooni Palak Paneer",
+          "description": "Soft paneer folded into silky spinach tempered with toasted garlic.",
+          "price": 280
+        },
+        {
+          "id": "malabar-prawn",
+          "name": "Malabar Prawn Curry",
+          "description": "Tiger prawns in coconut milk with curry leaves, kokum, and mustard seeds.",
+          "price": 420
+        }
+      ]
+    },
+    {
+      "id": "breads-rice",
+      "name": "Breads & Rice",
+      "items": [
+        {
+          "id": "garlic-naan",
+          "name": "Garlic Butter Naan",
+          "description": "Blistered tandoor flatbread brushed with roasted garlic and cultured butter.",
+          "price": 85
+        },
+        {
+          "id": "tandoori-roti",
+          "name": "Whole Wheat Tandoori Roti",
+          "description": "Crisp clay-oven flatbread made with stone-ground atta.",
+          "price": 55
+        },
+        {
+          "id": "veg-biryani",
+          "name": "Hyderabadi Veg Dum Biryani",
+          "description": "Aged basmati steamed under pastry with saffron, mint, and raita.",
+          "price": 290
+        },
+        {
+          "id": "jeera-rice",
+          "name": "Cumin Steamed Basmati",
+          "description": "Fluffy long-grain rice tempered with toasted cumin seeds and ghee.",
+          "price": 150
+        }
+      ]
+    },
+    {
+      "id": "drinks-desserts",
+      "name": "Drinks & Desserts",
+      "items": [
+        {
+          "id": "mango-lassi",
+          "name": "Alphonso Mango Lassi",
+          "description": "Chilled house yogurt blended with Alphonso mango pulp and green cardamom.",
+          "price": 130
+        },
+        {
+          "id": "fresh-lime-soda",
+          "name": "Fresh Lime Soda",
+          "description": "Sparkling soda with hand-pressed lime, rock salt, and mint.",
+          "price": 90
+        },
+        {
+          "id": "masala-chai",
+          "name": "Cutting Masala Chai",
+          "description": "Assam tea simmered with crushed ginger, cardamom, and milk.",
+          "price": 70
+        },
+        {
+          "id": "gulab-jamun",
+          "name": "Warm Gulab Jamun",
+          "description": "Two khoya dumplings steeped in rosewater and saffron syrup.",
+          "price": 140
+        }
+      ]
+    }
+  ]
+}

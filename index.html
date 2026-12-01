@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alpha — Order from Your Table</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="welcome-view" class="hidden"></div>
+
+  <header id="menu-header" class="header hidden">
+    <div class="header-inner">
+      <div>
+        <h1 id="restaurant-name">Alpha</h1>
+        <div id="table-label" class="muted">Table</div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a id="welcome-link" href="/welcome" class="btn">Welcome</a>
+        <a href="/manager" class="btn">Manager</a>
+        <button id="theme-btn" class="btn" aria-label="Toggle theme">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="menu-view" class="container hidden"></main>
+  <main id="cart-view" class="container hidden"></main>
+  <main id="sent-view" class="container hidden"></main>
+
+  <div id="bottom-bar" class="bottom-bar hidden">
+    <div class="inner">
+      <button id="open-cart-btn" class="btn btn-primary btn-full" style="justify-content:space-between;"></button>
+    </div>
+  </div>
+
+  <script src="/welcome.js"></script>
+  <script>
+    const root = document.documentElement;
+    if (localStorage.getItem("alpha-theme") === "dark") root.classList.add("dark");
+    function toggleTheme() {
+      const dark = root.classList.toggle("dark");
+      localStorage.setItem("alpha-theme", dark ? "dark" : "light");
+    }
+    document.getElementById("theme-btn").onclick = toggleTheme;
+
+    let deviceId = localStorage.getItem("alpha-device-id");
+    if (!deviceId) {
+      deviceId = "dev_" + Math.random().toString(36).slice(2) + Date.now();
+      localStorage.setItem("alpha-device-id", deviceId);
+    }
+
+    const params = new URLSearchParams(location.search);
+    let tableNumber = Number(params.get("table"));
+    if (!Number.isInteger(tableNumber) || tableNumber < 1 || tableNumber > 50) tableNumber = null;
+
+    let menu = null;
+    const itemMap = new Map();
+    const cart = {};
+    let activeView = "menu";
+
+    function setTable(n) {
+      tableNumber = n;
+      const url = new URL(location.href);
+      url.searchParams.set("table", String(n));
+      history.replaceState({}, "", url);
+      activeView = "menu";
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    function changeQty(id, delta) {
+      const next = (cart[id] || 0) + delta;
+      if (next <= 0) delete cart[id];
+      else cart[id] = Math.min(50, next);
+      renderAll();
+    }
+
+    function cartSummary() {
+      let count = 0, total = 0;
+      const lines = [];
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = itemMap.get(id);
+        if (item && qty > 0) {
+          count += qty;
+          total += item.price * qty;
+          lines.push({ item, qty });
+        }
+      }
+      return { count, total, lines };
+    }
+
+    function renderMenu() {
+      const el = document.getElementById("menu-view");
+      document.getElementById("table-label").textContent = `Table ${tableNumber}`;
+      document.getElementById("welcome-link").href = `/welcome?table=${tableNumber}`;
+      let html = "";
+      for (const cat of menu.categories) {
+        html += `<section style="margin-bottom:26px;"><h2 style="margin-bottom:12px;">${cat.name}</h2>`;
+        for (const d of cat.items) {
+          const qty = cart[d.id] || 0;
+          html += `<article class="card dish">
+            <div>
+              <strong>${d.name}</strong>
+              <div class="muted">${d.description}</div>
+              <div style="margin-top:6px;font-weight:700;">₹${d.price}</div>
+            </div>
+            <div>${qty === 0
+              ? `<button class="btn btn-primary" onclick="changeQty('${d.id}',1)" aria-label="Add ${d.name}">+</button>`
+              : `<div class="stepper">
+                  <button class="btn" onclick="changeQty('${d.id}',-1)">−</button>
+                  <span>${qty}</span>
+                  <button class="btn btn-primary" onclick="changeQty('${d.id}',1)">+</button>
+                </div>`
+            }</div>
+          </article>`;
+        }
+        html += `</section>`;
+      }
+      el.innerHTML = html;
+    }
+
+    function renderCart() {
+      const el = document.getElementById("cart-view");
+      const { lines, total } = cartSummary();
+      let html = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        <button class="btn" onclick="showView('menu')">← Menu</button>
+        <div><h2>Your Cart</h2><div class="muted">Table ${tableNumber}</div></div>
+      </div>`;
+      if (lines.length === 0) {
+        html += `<div class="card" style="text-align:center;padding:32px;">Your cart is empty.</div>`;
+      } else {
+        for (const { item, qty } of lines) {
+          html += `<div class="card dish">
+            <div><strong>${item.name}</strong><div class="muted">₹${item.price} × ${qty} = ₹${item.price * qty}</div></div>
+            <div class="stepper">
+              <button class="btn" onclick="changeQty('${item.id}',-1)">−</button>
+              <span>${qty}</span>
+              <button class="btn btn-primary" onclick="changeQty('${item.id}',1)">+</button>
+            </div>
+          </div>`;
+        }
+        html += `<div class="card" style="display:flex;justify-content:space-between;font-size:1.2rem;font-weight:700;margin-bottom:16px;">
+          <span>Total</span><span>₹${total}</span>
+        </div>
+        <div id="cart-err" style="color:#c53030;margin-bottom:12px;"></div>
+        <button id="send-btn" class="btn btn-primary btn-full" onclick="sendOrder()">Send order · ₹${total}</button>`;
+      }
+      el.innerHTML = html;
+    }
+
+    function showView(name) {
+      activeView = name;
+      document.getElementById("menu-view").classList.toggle("hidden", name !== "menu");
+      document.getElementById("cart-view").classList.toggle("hidden", name !== "cart");
+      document.getElementById("sent-view").classList.toggle("hidden", name !== "sent");
+      updateBottomBar();
+    }
+
+    function updateBottomBar() {
+      const { count, total } = cartSummary();
+      const bar = document.getElementById("bottom-bar");
+      const btn = document.getElementById("open-cart-btn");
+      if (!tableNumber || activeView !== "menu" || count === 0) {
+        bar.classList.add("hidden");
+        return;
+      }
+      bar.classList.remove("hidden");
+      btn.innerHTML = `<span>${count} ${count === 1 ? "item" : "items"}</span><span>View cart · ₹${total}</span>`;
+      btn.onclick = () => {
+        renderCart();
+        showView("cart");
+      };
+    }
+
+    async function sendOrder() {
+      const { lines } = cartSummary();
+      const btn = document.getElementById("send-btn");
+      btn.disabled = true;
+      btn.textContent = "Sending order...";
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Id": deviceId },
+        body: JSON.stringify({
+          tableNumber,
+          items: lines.map((l) => ({ id: l.item.id, quantity: l.qty })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById("cart-err").textContent = data.error || "Could not send order.";
+        btn.disabled = false;
+        btn.textContent = "Send order";
+        return;
+      }
+      for (const k of Object.keys(cart)) delete cart[k];
+      const o = data.order;
+      document.getElementById("sent-view").innerHTML = `<div class="card" style="text-align:center;padding:28px;">
+        <h1>Order sent</h1>
+        <p class="muted">Order #${o.orderNumber} for Table ${o.tableNumber}</p>
+        <div style="text-align:left;margin:20px 0;">
+          ${o.items.map((i) => `<div style="display:flex;justify-content:space-between;margin:6px 0;"><span>${i.quantity} × ${i.name}</span><strong>₹${i.subtotal}</strong></div>`).join("")}
+          <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+          <div style="display:flex;justify-content:space-between;font-size:1.15rem;"><strong>Total</strong><strong>₹${o.total}</strong></div>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="activeView='menu';renderAll()">Order more items</button>
+      </div>`;
+      showView("sent");
+    }
+
+    function renderAll() {
+      const welcomeEl = document.getElementById("welcome-view");
+      const headerEl = document.getElementById("menu-header");
+      if (!tableNumber) {
+        headerEl.classList.add("hidden");
+        document.getElementById("menu-view").classList.add("hidden");
+        document.getElementById("cart-view").classList.add("hidden");
+        document.getElementById("sent-view").classList.add("hidden");
+        document.getElementById("bottom-bar").classList.add("hidden");
+        welcomeEl.classList.remove("hidden");
+        window.renderWelcomePage(welcomeEl, menu, {
+          tableNumber: null,
+          onPickTable: setTable,
+          onToggleTheme: toggleTheme,
+        });
+        return;
+      }
+      welcomeEl.classList.add("hidden");
+      headerEl.classList.remove("hidden");
+      renderMenu();
+      renderCart();
+      showView(activeView);
+    }
+
+    fetch("/api/menu").then((r) => r.json()).then((data) => {
+      menu = data;
+      document.getElementById("restaurant-name").textContent = menu.restaurantName;
+      for (const cat of menu.categories) for (const i of cat.items) itemMap.set(i.id, i);
+      renderAll();
+    });
+  </script>
+</body>
+</html>
